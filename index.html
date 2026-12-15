@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le 98</title>
+<meta name="claude:search" content="Jeu de cartes à boire « le 98 » jouable à plusieurs sur un seul téléphone ou ordinateur, en se passant l'appareil. Chaque joueur pose une carte, le total s'additionne sans jamais dépasser 98, avec cartes spéciales, gorgées à distribuer sur les dizaines et quiz des départements français. Mode en ligne : un joueur crée un salon avec un code et les autres le rejoignent depuis leur propre téléphone. Table bordeaux, cartes dessinées, compteur de gorgées.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#3b0a17;--bg2:#24050d;--felt:#5e1426;--ink:#fbefe3;--mut:#e2bfc5;--card:#fffaf0;--cink:#1d1416;--red:#c8102e;--acc:#ffcc33;--ok:#7be0a1}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
+h1,h2,.num{font-family:'Alfa Slab One',Georgia,serif;font-weight:400;line-height:1.05}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--bg2);flex-wrap:wrap}
+header h1{margin:0;font-size:30px;color:var(--acc);flex:1}
+button{font:inherit;font-weight:700;cursor:pointer;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--acc);color:#2a0610}
+button.ghost{background:transparent;color:var(--ink);border:2px solid #ffffff45;font-weight:500}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input[type=text],input:not([type]){font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid #ffffff40;background:#00000035;color:var(--ink);width:100%}
+main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:16px}
+footer{background:var(--bg2);color:var(--mut);font-size:13px;text-align:center;padding:12px 16px}
+footer b{color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>button{flex:1 1 140px}
+/* cartes */
+.card{width:82px;height:118px;flex:none;border-radius:10px;background:var(--card);color:var(--cink);display:grid;grid-template-rows:auto 1fr auto;padding:6px 7px;text-align:left;box-shadow:0 5px 12px #0007;border:0;font-weight:700;position:relative;transition:transform .15s}
+.card .r{font:400 24px/1 'Alfa Slab One',serif}
+.card .s{font-size:36px;line-height:1;align-self:center;justify-self:center}
+.card .p{font-size:11px;font-weight:500;text-align:center;line-height:1.15;border-top:1px solid #0002;padding-top:3px}
+.card.red{color:var(--red)}
+.card.joker{background:linear-gradient(160deg,#fffaf0 55%,#ffe7a3)}
+.card.joker .s{font-size:15px;letter-spacing:.02em}
+.card.sp .p{color:#7a1028;font-weight:700}
+button.card:not(:disabled):hover{transform:translateY(-8px)}
+button.card:disabled{opacity:.42}
+button.card.dead{opacity:.42;filter:grayscale(.6)}
+.card.back{background:repeating-linear-gradient(45deg,#8c1b33 0 8px,#6d1428 8px 16px);border:4px solid var(--card)}
+/* setup */
+.setup{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center}
+.setup h2{font-size:clamp(34px,6vw,52px);margin:0 0 8px;color:var(--acc)}
+.setup .lead{font-size:17px;color:var(--mut);max-width:60ch;margin:0 0 18px}
+.names{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:8px}
+.names li{display:flex;gap:8px;align-items:center}
+.names li span{width:28px;text-align:center;font-weight:700;color:var(--acc)}
+.names button{flex:none;width:44px;padding:0}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0;cursor:pointer}
+.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--acc);flex:none}
+.fan{position:relative;height:clamp(260px,42vw,400px);display:flex;justify-content:center;align-items:center}
+.fan .card{position:absolute;width:clamp(120px,17vw,170px);height:clamp(172px,24vw,244px);border-radius:16px;padding:12px}
+.fan .card .r{font-size:clamp(34px,5vw,52px)}
+.fan .card .s{font-size:clamp(60px,8vw,90px)}
+.fan .card .p{font-size:14px}
+.fan .card:nth-child(1){transform:translateX(-46%) rotate(-14deg)}
+.fan .card:nth-child(2){transform:translateY(-6%) rotate(1deg);z-index:2}
+.fan .card:nth-child(3){transform:translateX(46%) rotate(14deg)}
+.fan .tag{position:absolute;bottom:0;z-index:3;background:var(--acc);color:#2a0610;font:400 22px 'Alfa Slab One';padding:6px 16px;border-radius:999px;transform:rotate(-3deg)}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:28px;padding:0;list-style:none}
+.legend li{background:#00000030;border-radius:12px;padding:10px 12px;font-size:15px}
+.legend b{color:var(--acc)}
+/* plateau */
+.board{background:radial-gradient(ellipse at 50% 25%,#83203a,var(--felt) 55%,#470f1d);border-radius:24px;padding:18px;display:grid;gap:16px;box-shadow:inset 0 0 0 6px #00000030}
+.mid{display:flex;align-items:center;justify-content:center;gap:clamp(16px,5vw,48px);flex-wrap:wrap}
+.pile{display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--mut)}
+.pile .card{width:96px;height:138px}
+.pile .card .r{font-size:28px}.pile .card .s{font-size:44px}
+.empty{width:96px;height:138px;border:3px dashed #ffffff40;border-radius:10px;display:grid;place-items:center;color:var(--mut);font-size:13px;text-align:center;padding:6px}
+.tot{text-align:center;min-width:200px}
+.tot small{display:block;color:var(--mut);font-size:14px}
+.tot .num{display:block;font-size:clamp(84px,19vw,150px);color:var(--acc);text-shadow:0 6px 0 #00000040}
+.tot .num.hot{color:#ff7a59}
+.bar{height:12px;background:#00000045;border-radius:6px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.players{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.players li{background:#00000038;border-radius:14px;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:10px;border:2px solid transparent}
+.players li.on{border-color:var(--acc);background:#00000060}
+.players li.out{border-color:#ff7a59}
+.players .nm{font-weight:700;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.players .info{font-size:13px;color:var(--mut);line-height:1.2}
+.players button{min-height:36px;padding:0 10px;font-size:13px;background:#ffffff20;color:var(--ink);border-radius:10px}
+.dir{font-size:14px;color:var(--mut);text-align:center}
+.dir b{color:var(--ink)}
+.hand{margin-top:16px;background:var(--bg2);border-radius:20px;padding:18px}
+.hand h2{margin:0 0 4px;font-size:clamp(24px,4vw,32px)}
+.hand .hint{color:var(--mut);margin:0 0 14px}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.cover{text-align:center;padding:18px 0}
+.cover .cards{justify-content:center}
+.cover button{min-width:240px;font-size:18px}
+.dep{background:#00000040;border-radius:14px;padding:12px;margin-bottom:14px}
+.dep form{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dep input{flex:1 1 200px;width:auto}
+.dep .good{color:var(--ok);font-weight:700}
+.dep .bad{color:#ff9b85;font-weight:700}
+details.log{margin-top:16px;background:#00000030;border-radius:14px;padding:10px 14px}
+details.log summary{cursor:pointer;font-weight:700;min-height:28px}
+details.log ol{margin:8px 0 0;padding-left:20px;font-size:14px;color:var(--mut);max-height:240px;overflow:auto}
+/* modale */
+.modal{position:fixed;inset:0;background:#0a0204c0;display:grid;place-items:center;padding:16px;z-index:10}
+.modal[hidden]{display:none}
+.box{background:var(--bg);border:2px solid #ffffff25;border-radius:20px;padding:22px;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 60px #000a}
+.box h2{margin:0 0 8px;font-size:32px;color:var(--acc)}
+.box p{margin:0 0 12px}
+.box ul{padding-left:20px}
+.alloc{list-style:none;padding:0!important;margin:0 0 12px;display:grid;gap:8px}
+.alloc li{display:flex;align-items:center;gap:10px;background:#00000035;border-radius:12px;padding:6px 6px 6px 14px}
+.alloc li span{flex:1;font-weight:500}
+.alloc li b{width:28px;text-align:center;font-size:20px}
+.alloc button{width:44px;padding:0;font-size:22px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.opts button{flex:1 1 70px;font-size:20px}
+.score{list-style:none;padding:0!important;margin:0 0 14px;display:grid;gap:6px}
+.score li{display:flex;justify-content:space-between;gap:10px;background:#00000035;border-radius:10px;padding:8px 12px}
+.big{font-size:20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--acc);color:#2a0610;font-weight:700;padding:12px 18px;border-radius:14px;box-shadow:0 10px 30px #000a;z-index:20;max-width:calc(100vw - 32px);text-align:center}
+.toast[hidden]{display:none}
+.online{margin-top:26px;background:#00000035;border-radius:18px;padding:16px}
+.online h3{margin:0 0 4px;font-size:20px}
+.online p{margin:0 0 10px;color:var(--mut);font-size:15px}
+.online .row input{flex:1 1 160px;width:auto}
+.codein{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
+.pill{background:#ffffff1f;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;letter-spacing:.08em}
+.lobby{max-width:640px;margin:0 auto;text-align:center}
+.lobby .code{display:inline-block;font:400 clamp(44px,12vw,72px)/1 'Alfa Slab One',serif;color:var(--acc);letter-spacing:.12em;background:#00000040;border-radius:18px;padding:14px 22px;margin:8px 0 14px}
+.lobby .names{text-align:left;max-width:420px;margin:0 auto 18px}
+.lobby .names li{background:#00000035;border-radius:12px;padding:10px 14px;font-weight:500}
+.lobby .names li em{color:var(--mut);font-style:normal;font-size:14px;margin-left:auto}
+.lobby .row{justify-content:center}
+.drink{margin-top:16px;background:var(--acc);color:#2a0610;border-radius:20px;padding:16px 18px}
+.drink h3{margin:0 0 8px;font:400 22px/1.1 'Alfa Slab One',serif}
+.drink ul{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px}
+.drink li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#ffffff70;border-radius:12px;padding:6px 6px 6px 12px}
+.drink li span{flex:1}
+.drink li button{background:#2a0610;color:var(--acc)}
+.drink li em{font-size:14px;padding-right:8px}
+.drink p{margin:0;font-size:14px}
+.warn{background:#ff7a5926;border:2px solid #ff7a5980;border-radius:12px;padding:10px 12px;margin-bottom:12px}
+@media(max-width:760px){.setup{grid-template-columns:minmax(0,1fr)}.fan{order:-1;height:240px}.fan .card{width:110px;height:158px}.fan .card .r{font-size:30px}.fan .card .s{font-size:54px}}
+@media(max-width:420px){.card{width:68px;height:100px;padding:5px}.card .r{font-size:20px}.card .s{font-size:28px}.card .p{font-size:10px}.cards{gap:7px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Le 98</h1><div class="row" id="hbtn"><button class="ghost" data-a="rules">Règles</button></div></header>
+<main id="app"></main>
+<footer><b>À consommer avec modération.</b> L'abus d'alcool est dangereux pour la santé. Une gorgée peut aussi être d'eau ou de soft, personne n'est obligé de boire, et on ne prend pas le volant après avoir bu.</footer>
+<div class="modal" id="modal" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=x=>Number.isFinite(+x)?+x:0;
+const SU=['♠','♥','♦','♣'],RK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const LB={A:'A',J:'V',Q:'D',K:'R'};
+const NM={A:'As',J:'Valet',Q:'Dame',K:'Roi',X:'Joker'};
+const PW={A:'1 ou 11',J:'Change de sens',Q:'+10 ou −10',K:'Total à 70',X:'1 à 9'};
+const DEPS=(";Ain;Aisne;Allier;Alpes-de-Haute-Provence;Hautes-Alpes;Alpes-Maritimes;Ardèche;Ardennes;Ariège;Aube;Aude;Aveyron;Bouches-du-Rhône;Calvados;Cantal;Charente;Charente-Maritime;Cher;Corrèze;Corse-du-Sud|Haute-Corse|Corse;Côte-d'Or;Côtes-d'Armor;Creuse;Dordogne;Doubs;Drôme;Eure;Eure-et-Loir;Finistère;Gard;Haute-Garonne;Gers;Gironde;Hérault;Ille-et-Vilaine;Indre;Indre-et-Loire;Isère;Jura;Landes;Loir-et-Cher;Loire;Haute-Loire;Loire-Atlantique;Loiret;Lot;Lot-et-Garonne;Lozère;Maine-et-Loire;Manche;Marne;Haute-Marne;Mayenne;Meurthe-et-Moselle;Meuse;Morbihan;Moselle;Nièvre;Nord;Oise;Orne;Pas-de-Calais;Puy-de-Dôme;Pyrénées-Atlantiques;Hautes-Pyrénées;Pyrénées-Orientales;Bas-Rhin;Haut-Rhin;Rhône;Haute-Saône;Saône-et-Loire;Sarthe;Savoie;Haute-Savoie;Paris;Seine-Maritime;Seine-et-Marne;Yvelines;Deux-Sèvres;Somme;Tarn;Tarn-et-Garonne;Var;Vaucluse;Vendée;Vienne;Haute-Vienne;Vosges;Yonne;Territoire de Belfort|Belfort;Essonne;Hauts-de-Seine;Seine-Saint-Denis;Val-de-Marne;Val-d'Oise").split(';');
+const depLabel=n=>n===20?'2A Corse-du-Sud et 2B Haute-Corse':DEPS[n]?String(n).padStart(2,'0')+' '+DEPS[n].split('|')[0]:String(n);
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]+/g,' ').trim().replace(/\bst\b/g,'saint').replace(/^(le|la|les|l|du|de la|des) /,'');
+function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+const depOk=(n,ans)=>{const a=norm(ans);return !!a&&!!DEPS[n]&&DEPS[n].split('|').some(x=>{const b=norm(x);return lev(a,b)<=(b.length>=8?1:0)})};
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function mkDeck(n){const d=[];for(let k=0;k<n;k++){for(const s of SU)for(const r of RK)d.push({r,s});d.push({r:'X',s:''},{r:'X',s:''})}return shuffle(d)}
+function opts(c,t){if(!c)return[];let o;switch(c.r){
+ case 'A':o=[{l:'+1',t:t+1},{l:'+11',t:t+11}];break;
+ case 'J':o=[{l:'Changer de sens',t,rev:1}];break;
+ case 'Q':o=[{l:'+10',t:t+10},{l:'−10',t:Math.max(0,t-10)}];break;
+ case 'K':o=[{l:'Total à 70',t:70}];break;
+ case 'X':o=[1,2,3,4,5,6,7,8,9].map(v=>({l:'+'+v,t:t+v}));break;
+ default:{const v=Number(c.r);o=v>=2&&v<=10?[{l:'+'+v,t:t+v}]:[]}}
+ return o.filter(x=>x.t<=98)}
+const cname=c=>c.r==='X'?'un Joker':(c.r==='A'?'un As':c.r==='Q'?'une Dame':c.r==='K'?'un Roi':c.r==='J'?'un Valet':'un '+c.r)+(c.s?' '+c.s:'');
+function cardHTML(c,tag='div',attr=''){
+ if(!c)return '';
+ if(c.r==='X')return `<${tag} class="card joker sp" ${attr} aria-label="Joker"><span class="r">★</span><span class="s">JOKER</span><span class="p">${PW.X}</span></${tag}>`;
+ const red=c.s==='♥'||c.s==='♦',sp=!!PW[c.r],r=esc(c.r);
+ return `<${tag} class="card${red?' red':''}${sp?' sp':''}" ${attr} aria-label="${esc(cname(c))}"><span class="r">${LB[c.r]||r}</span><span class="s">${esc(c.s)}</span><span class="p">${sp?PW[c.r]:'+'+r}</span></${tag}>`}
+const enc=c=>c?c.r+c.s:'';
+const dec=s=>{s=String(s||'');if(!s)return null;if(s==='X')return{r:'X',s:''};const r=s.slice(0,-1),u=s.slice(-1);return RK.includes(r)&&SU.includes(u)?{r,s:u}:null};
+
+let S;try{S=JSON.parse(localStorage.getItem('le98'))}catch(e){}
+if(!S||!Array.isArray(S.names))S={screen:'setup',names:['Joueur 1','Joueur 2','Joueur 3'],hide:true};
+if(S.screen==='game'&&!Array.isArray(S.deck))S.screen='setup';
+S.mode=S.mode||'local';S.cid=S.cid||Math.random().toString(36).slice(2,12);S.seq=S.seq||0;S.acts=S.acts||[];S.seen=S.seen||{};S.myName=S.myName||'';
+const save=()=>{try{localStorage.setItem('le98',JSON.stringify(S))}catch(e){}};
+let ui=false,pick=-1,toastT,R,RM=null,G=null,lastPres=null,lastMsg=null,alloc={id:-1,a:[]},peersNow=[],lastView=null,connKey='',codeDraft='',lastModal='';
+const P=()=>S.players[S.cur];
+const log=m=>{S.log.unshift(m);S.log.length=Math.min(S.log.length,60)};
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3800)}
+function note(m){S.msg={id:((S.msg&&S.msg.id)||0)+1,txt:m};toast(m)}
+function addSips(i,n){const p=S.players[i],b=p.sips;p.sips+=n;p.owe=(p.owe||0)+n;if(Math.floor(p.sips/15)>Math.floor(b/15))note(`${p.name} en est à ${p.sips} gorgées. Un verre d'eau ne ferait pas de mal !`)}
+
+/* ---------- moteur du jeu (local ou hôte) ---------- */
+function drawOne(){if(!S.deck.length){const top=S.discard.pop();S.deck=shuffle(S.discard);S.discard=top?[top]:[];if(S.deck.length)log('La pioche est vide : la défausse est remélangée.')}return S.deck.pop()||null}
+function deal(start){
+ const n=S.players.length;S.deck=mkDeck(n>5?2:1);S.discard=[];S.total=0;S.dir=1;S.cur=start;S.hands=S.players.map(()=>[]);
+ for(let k=0;k<4;k++)for(const h of S.hands)h.push(drawOne());
+ S.screen='game';S.ev=[];S.evId=S.evId||0;S.over=-1;S.log=[];S.dep=null;S.drawn=false;
+ log(`Nouvelle manche : ${S.players[start].name} commence.`);beginTurn()}
+function beginTurn(){S.drawn=false;S.dep=null;S.ev=[];if(S.mode==='local'&&S.hide)S.phase='cover';else{S.phase='play';checkLose()}}
+function checkLose(){if(!S.hands[S.cur].some(c=>opts(c,S.total).length)){S.over=S.cur;S.players[S.cur].losses++;S.phase='over';log(`${P().name} ne peut plus jouer sans dépasser 98 et perd la manche.`)}}
+function play(i,k){
+ const h=S.hands[S.cur];if(S.phase!=='play'||S.players.some(p=>p.owe>0)||!Number.isInteger(i)||!h[i])return;
+ const c=h[i],o=opts(c,S.total)[k];if(!o)return;
+ h.splice(i,1);S.discard.push(c);S.total=o.t;
+ if(o.rev){S.dir*=-1;log(`${P().name} pose ${cname(c)} : changement de sens (total ${S.total}).`)}
+ else log(`${P().name} pose ${cname(c)} (${o.l}) : total ${S.total}.`);
+ S.phase='after';S.ev=[];
+ if(!o.rev){
+  if(S.total>0&&S.total%10===0&&S.total<=90)S.ev.push({n:S.total/10,id:++S.evId});
+  if(S.total>=1&&S.total<=95)S.dep={n:S.total,st:'open'}}}
+function alok(a){
+ if(!S.ev.length)return;const e=S.ev[0];
+ if(a){if(!Array.isArray(a)||a.length!==S.players.length||!a.every(v=>Number.isInteger(v)&&v>=0&&v<=9)||a[S.cur]!==0||a.reduce((x,y)=>x+y,0)!==e.n)return;
+  a.forEach((v,k)=>v&&addSips(k,v));log(`${P().name} distribue ${e.n} gorgée${e.n>1?'s':''} : ${a.map((v,k)=>v?S.players[k].name+' '+v:'').filter(Boolean).join(', ')}.`)}
+ S.ev.shift()}
+function submitDep(v){
+ if(S.phase!=='after'||!S.dep||S.dep.st!=='open')return;v=String(v||'').slice(0,40).trim();if(!v)return;const d=S.dep;
+ if(depOk(d.n,v)){d.st='ok';S.players.forEach((q,i)=>{if(i!==S.cur)addSips(i,3)});log(`${P().name} trouve le ${depLabel(d.n)} : les autres boivent 3 gorgées.`);note(`${P().name} trouve le département ${depLabel(d.n)} ! Tous les autres boivent 3 gorgées.`)}
+ else{d.st='ko';d.ans=v;log(`${P().name} se trompe de département (n°${d.n}).`)}}
+function pioche(){if(S.phase!=='after'||S.drawn)return;const c=drawOne();if(c)S.hands[S.cur].push(c);S.drawn=true}
+function advance(){const n=S.players.length;S.cur=(S.cur+S.dir+n)%n;beginTurn()}
+function next(){
+ if(S.phase!=='after'||S.ev.length)return;
+ if(!S.drawn){addSips(S.cur,1);log(`${P().name} a oublié de piocher : 1 gorgée.`);note(`${P().name} a oublié de piocher : 1 gorgée ! La carte est piochée quand même.`);const c=drawOne();if(c)S.hands[S.cur].push(c)}
+ advance()}
+function skipTurn(){
+ if(S.screen!=='game'||S.phase==='over')return;
+ if(S.phase==='after'&&!S.drawn){const c=drawOne();if(c)S.hands[S.cur].push(c)}
+ log(`Tour de ${P().name} passé (hors ligne).`);advance()}
+function apply(cid,a){
+ if(!a||typeof a.t!=='string'||S.screen!=='game')return;
+ if(a.t==='plus'){const i=a.i;if(Number.isInteger(i)&&S.players[i]){addSips(i,1);log(`${S.players[i].name} prend 1 gorgée.`)}return}
+ if(a.t==='drank'){const i=cid===null||cid===S.cid?a.i:S.players.findIndex(p=>p.cid===cid),p=S.players[i];if(Number.isInteger(i)&&p&&p.owe>0){log(`${p.name} a bu ${p.owe} gorgée${p.owe>1?'s':''}.`);p.owe=0}return}
+ if(cid!==null&&S.players.findIndex(p=>p.cid===cid)!==S.cur)return;
+ switch(a.t){case 'card':play(a.i,a.k);break;case 'alok':alok(a.a);break;case 'alskip':alok(null);break;case 'dep':submitDep(a.v);break;case 'draw':pioche();break;case 'next':next();break}}
+function act(a){
+ if(S.mode==='client'){a.s=++S.seq;S.acts=[...S.acts,a].slice(-6);save();pushPres()}
+ else{apply(S.mode==='host'?S.cid:null,a);sync()}}
+
+/* ---------- salon en ligne ---------- */
+function pub(){
+ const on=[...conns()];
+ if(S.screen==='lobby')return{phase:'lobby',players:S.lobby,on};
+ return{players:S.players.map(p=>({name:p.name,cid:p.cid,sips:p.sips,losses:p.losses,owe:p.owe||0})),hands:S.hands.map(h=>h.map(enc)),total:S.total,dir:S.dir,cur:S.cur,phase:S.phase,ev:S.ev,dep:S.dep,drawn:S.drawn,over:S.over,log:S.log.slice(0,6),deckN:S.deck.length,top:enc(S.discard[S.discard.length-1]),msg:S.msg||null,on}}
+const bytes=o=>new TextEncoder().encode(JSON.stringify(o)).length;
+function pushPres(){
+ if(!RM)return;const base={app:'le98',cid:S.cid,name:S.myName.slice(0,20)};let p;
+ if(S.mode==='host'){p={...base,host:true,acts:null,g:pub()};while(bytes(p)>3800&&p.g.log&&p.g.log.length)p.g.log=p.g.log.slice(0,-1)}
+ else p={...base,host:null,g:null,acts:S.acts};
+ RM.presence(p).catch(()=>{})}
+async function enterRoom(code){
+ try{if(RM){const o=RM;RM=null;await o.leave().catch(()=>{})}RM=await R.join(code)}
+ catch(e){RM=null;S.mode='local';S.screen='setup';toast("Impossible d'ouvrir le salon. Réessaie dans un instant.");sync();return}
+ S.code=code;const me=RM;
+ RM.onPeers(ch=>{if(RM===me)onRoom(ch.peers)},()=>{});
+ RM.onConnection(()=>{},()=>{});
+ pushPres();sync()}
+function leaveRoom(){if(RM){RM.leave().catch(()=>{});RM=null}S.mode='local';S.screen='setup';G=null;lastPres=null;close();sync()}
+const conns=()=>{const s=new Set(peersNow.map(p=>p.presence.cid));if(S.mode==='client'&&G&&Array.isArray(G.on))G.on.forEach(c=>s.add(c));s.add(S.cid);return s};
+function onRoom(peers){
+ peersNow=peers.filter(p=>p.presence&&p.presence.app==='le98'&&typeof p.presence.cid==='string');
+ const ck=[...conns()].sort().join();const connChanged=ck!==connKey;connKey=ck;
+ if(S.mode==='host'){
+  let ch=false;
+  if(S.screen==='lobby'){const L=[{cid:S.cid,name:S.myName}];
+   for(const p of peersNow){const q=p.presence;if(q.host||L.some(x=>x.cid===q.cid))continue;L.push({cid:q.cid.slice(0,16),name:String(q.name||'').trim().slice(0,20)||'Joueur'})}
+   L.length=Math.min(L.length,8);if(JSON.stringify(L)!==JSON.stringify(S.lobby)){S.lobby=L;ch=true}}
+  for(const p of peersNow){const q=p.presence;if(q.host||!Array.isArray(q.acts))continue;let last=S.seen[q.cid]||0;
+   for(const a of q.acts.slice().sort((x,y)=>num(x&&x.s)-num(y&&y.s))){if(a&&Number.isInteger(a.s)&&a.s>last){last=a.s;apply(q.cid,a);ch=true}}
+   S.seen[q.cid]=last}
+  if(ch||connChanged)sync()}
+ else if(S.mode==='client'){
+  const h=peersNow.find(p=>p.presence.host&&p.presence.g&&typeof p.presence.g==='object');
+  if(h&&h.presence!==lastPres){lastPres=h.presence;G=h.presence.g;paint()}
+  else if(!h&&G){G=null;lastPres=null;paint()}
+  else if(connChanged)paint()}}
+/* salon via PeerJS quand la page est hébergée hors de Claude */
+function peerRoom(){
+ if(typeof window.Peer!=='function')return null;
+ const once=code=>new Promise((res,rej)=>{
+  const host=S.mode==='host',hid='le98-'+code+'-v1',conns=new Map(),pres={},hs=[];
+  let myP={},dead=false,hostConn=null,settled=false,peer;
+  const meId=()=>peer&&peer.id||'me';
+  const list=()=>{const a=[{peer:meId(),presence:myP,isMe:true}];if(host){for(const id of conns.keys())if(pres[id])a.push({peer:id,presence:pres[id]})}else if(pres.host)a.push({peer:'host',presence:pres.host});return a};
+  const fire=()=>{const p=list();hs.forEach(h=>h({peers:p}))};
+  const send=(c,d)=>{try{if(c&&c.open)c.send(d)}catch(e){}};
+  const api={
+   presence:async p=>{myP={...myP,...p};for(const k in p)if(p[k]===null)delete myP[k];if(host)for(const c of conns.values())send(c,myP);else send(hostConn,myP);fire()},
+   onPeers:h=>{hs.push(h);setTimeout(fire,0);return()=>{}},onConnection:()=>()=>{},peers:list,
+   leave:async()=>{dead=true;try{peer.destroy()}catch(e){}}};
+  function connect(){if(dead)return;const c=peer.connect(hid,{reliable:true,serialization:'json'});hostConn=c;
+   c.on('open',()=>send(c,myP));
+   c.on('data',d=>{if(d&&typeof d==='object'){pres.host=d;fire()}});
+   c.on('close',()=>{if(hostConn===c){hostConn=null;delete pres.host;fire();setTimeout(connect,2500)}})}
+  peer=host?new Peer(hid):new Peer();
+  peer.on('open',()=>{if(!settled){settled=true;res(api)}if(!host&&!hostConn)connect()});
+  peer.on('error',e=>{
+   if(!host&&e.type==='peer-unavailable'){hostConn=null;setTimeout(connect,3000);return}
+   if(!settled){settled=true;dead=true;try{peer.destroy()}catch(x){}rej(e)}});
+  peer.on('disconnected',()=>{if(!dead)setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000)});
+  if(host)peer.on('connection',c=>{
+   c.on('open',()=>{conns.set(c.peer,c);send(c,myP)});
+   c.on('data',d=>{if(d&&typeof d==='object'){pres[c.peer]=d;fire()}});
+   c.on('close',()=>{conns.delete(c.peer);delete pres[c.peer];fire()})});
+ });
+ return{join:async code=>{let err;for(let k=0;k<6;k++){try{return await once(code)}catch(e){err=e;if(e&&e.type!=='unavailable-id')break;await new Promise(r=>setTimeout(r,3000))}}throw err}}}
+(async()=>{
+ if(window.top===window&&typeof window.Peer==='function')R=peerRoom();
+ else{let c=null;for(let k=0;k<60&&!(c=window.claude);k++)await new Promise(r=>setTimeout(r,100));
+ try{R=c&&typeof c.use==='function'?await c.use('room'):null}catch(e){R=null}}
+ if(R&&S.mode!=='local'&&S.code)enterRoom(S.code);
+ else{if(S.mode!=='local'){S.mode='local';S.screen='setup'}sync()}
+})();
+
+/* ---------- affichage ---------- */
+function view(){
+ if(S.mode==='client'){
+  if(!G)return{kind:'wait'};
+  if(G.phase==='lobby')return{kind:'lobby',players:Array.isArray(G.players)?G.players:[]};
+  if(!Array.isArray(G.players)||!Array.isArray(G.hands))return{kind:'wait'};
+  const V={...G,players:G.players.map(p=>({name:String(p&&p.name||'Joueur'),cid:p&&p.cid,sips:num(p&&p.sips),losses:num(p&&p.losses),owe:num(p&&p.owe)})),hands:G.hands.map(h=>Array.isArray(h)?h.map(dec).filter(Boolean):[]),top:dec(G.top),total:num(G.total),dir:G.dir<0?-1:1,cur:num(G.cur),over:G.over==null?-1:num(G.over),deckN:num(G.deckN),ev:Array.isArray(G.ev)?G.ev:[],log:Array.isArray(G.log)?G.log:[]};
+  return{kind:'game',V,me:V.players.findIndex(p=>p.cid===S.cid)}}
+ if(S.screen==='lobby')return{kind:'lobby',players:S.lobby||[]};
+ if(S.screen==='game')return{kind:'game',V:{...S,top:S.discard[S.discard.length-1],deckN:S.deck.length},me:S.mode==='host'?S.players.findIndex(p=>p.cid===S.cid):S.cur};
+ return{kind:'setup'}}
+
+function modal(h){if(!$('#modal').hidden&&h===lastModal)return;lastModal=h;$('#box').innerHTML=h;$('#modal').hidden=false;const f=$('#box input,#box button:not(:disabled)');f&&f.focus({preventScroll:true})}
+function close(){ui=false;lastModal='';$('#modal').hidden=true}
+function sync(){save();if(S.mode==='host')pushPres();paint()}
+const isBoss=()=>S.mode!=='client';
+
+function drawDiz(V){const e=V.ev[0],n=num(e.n);if(alloc.id!==e.id)alloc={id:e.id,a:V.players.map(()=>0)};
+ const left=n-alloc.a.reduce((x,y)=>x+y,0),cp=V.players[V.cur];
+ modal(`<h2>${V.total} pile !</h2><p class="big"><b>${esc(cp.name)}</b> tombe sur une dizaine et distribue <b>${n} gorgée${n>1?'s':''}</b>.</p>
+ <ul class="alloc">${V.players.map((p,i)=>i===V.cur?'':`<li><span>${esc(p.name)}</span><button data-a="al" data-i="${i}" data-d="-1" aria-label="Retirer" ${alloc.a[i]?'':'disabled'}>−</button><b>${alloc.a[i]}</b><button data-a="al" data-i="${i}" data-d="1" aria-label="Ajouter" ${left?'':'disabled'}>+</button></li>`).join('')}</ul>
+ <p>Reste à distribuer : <b>${left}</b></p>
+ <div class="row"><button class="ghost" data-a="alskip">Ne pas compter</button><button data-a="alok" ${left?'disabled':''}>Valider</button></div>`)}
+function drawOver(V){const L=V.players[V.over]||{name:'?'},r=V.players.slice().sort((a,b)=>b.sips-a.sips);
+ modal(`<h2>${esc(L.name)} a perdu !</h2><p>Total à <b>${V.total}</b> : aucune carte de sa main ne permet de rester sous 98.</p>
+ <div class="cards">${(V.hands[V.over]||[]).map(c=>cardHTML(c)).join('')}</div>
+ <p><b>Compteur de gorgées</b></p><ul class="score">${r.map(p=>`<li><span>${esc(p.name)}</span><span>${p.sips} gorgée${p.sips>1?'s':''} · ${p.losses} défaite${p.losses>1?'s':''}</span></li>`).join('')}</ul>
+ <p style="color:var(--mut);font-size:14px">Pensez à boire de l'eau entre les manches.</p>
+ ${isBoss()?`<div class="row"><button class="ghost" data-a="newgame">Nouvelle partie</button><button data-a="again">Revanche (${esc(L.name)} commence)</button></div>`:`<p>En attente de l'hôte pour la revanche…</p><div class="row"><button class="ghost" data-a="leave">Quitter le salon</button></div>`}`)}
+function rules(){ui=true;modal(`<h2>Règles du 98</h2><ul>
+ <li>Chaque joueur a <b>4 cartes</b>. À ton tour, pose une carte : sa valeur s'ajoute au total, puis <b>pioche</b>.</li>
+ <li>Si tu passes au joueur suivant sans avoir pioché, tu bois <b>1 gorgée</b>.</li>
+ <li>Le total ne doit <b>jamais dépasser 98</b>. Le premier qui ne peut plus poser de carte sans dépasser perd.</li>
+ <li>Cartes 2 à 10 : leur valeur. <b>As</b> : 1 ou 11. <b>Valet</b> : change le sens du jeu (total inchangé). <b>Dame</b> : +10 ou −10 (le total ne descend pas sous 0). <b>Roi</b> : le total passe à 70. <b>Joker</b> : de 1 à 9 au choix.</li>
+ <li><b>Dizaine</b> : tomber sur 10, 20… 90 fait distribuer autant de gorgées que la dizaine (30 = 3, 70 = 7).</li>
+ <li><b>Gorgées</b> : chaque joueur qui doit boire valide avec « J'ai bu ». Tant que ce n'est pas fait, personne ne peut poser de carte.</li>
+ <li><b>Département</b> : si tu connais le département du total (72 = Sarthe, 92 = Hauts-de-Seine), tous les autres boivent 3 gorgées.</li>
+ <li>Au-delà de 5 joueurs, on joue avec deux paquets.</li>
+ <li><b>En ligne</b> : un joueur crée un salon, les autres ouvrent la même page sur leur téléphone et tapent le code.</li></ul>
+ <p style="color:var(--mut);font-size:14px">À consommer avec modération : une gorgée peut être d'eau ou de soft.</p>
+ <div class="row"><button data-a="close">Compris</button></div>`)}
+
+function paintSetup(){
+ const on=R===undefined?`<p>Connexion au service multijoueur…</p>`:!R?`<div class="warn">Le jeu en ligne n'est pas disponible ici. Vérifie ta connexion internet puis recharge la page.</div>`:
+ `<div class="row" style="margin-bottom:10px"><input id="myname" maxlength="20" placeholder="Ton prénom" aria-label="Ton prénom" value="${esc(S.myName)}"></div>
+ <div class="row"><button data-a="mkroom">Créer un salon</button></div>
+ <p style="margin-top:14px">Ou rejoins un salon existant :</p>
+ <div class="row"><input id="codein" class="codein" maxlength="5" placeholder="CODE" aria-label="Code du salon" autocomplete="off" value="${esc(codeDraft)}"><button class="ghost" data-a="joinroom">Rejoindre</button></div>`;
+ $('#app').innerHTML=`<section class="setup"><div>
+ <h2>Qui joue ce soir ?</h2>
+ <p class="lead">Sur un seul téléphone qu'on se passe, ou chacun sur le sien avec un code de salon. Le total grimpe, personne ne doit dépasser 98.</p>
+ <h3 style="margin:0 0 8px">Sur ce téléphone</h3>
+ <ol class="names">${S.names.map((n,i)=>`<li><span>${i+1}</span><input id="nm${i}" data-i="${i}" value="${esc(n)}" maxlength="20" aria-label="Nom du joueur ${i+1}"><button class="ghost" data-a="rm" data-i="${i}" aria-label="Retirer" ${S.names.length<=2?'disabled':''}>✕</button></li>`).join('')}</ol>
+ <div class="row"><button class="ghost" data-a="add" ${S.names.length>=8?'disabled':''}>Ajouter un joueur</button></div>
+ <label class="chk"><input type="checkbox" id="hide" ${S.hide?'checked':''}><span>Cacher les cartes entre les tours (on se passe l'appareil)</span></label>
+ <div class="row"><button class="big" data-a="start">Lancer la partie</button></div>
+ <div class="online"><h3>Chacun sur son téléphone</h3><p>Crée un salon et donne le code à tes amis. Ils ouvrent cette même page et tapent le code.</p>${on}</div>
+ </div>
+ <div class="fan" aria-hidden="true">${cardHTML({r:'9',s:'♥'})}${cardHTML({r:'X',s:''})}${cardHTML({r:'8',s:'♠'})}<span class="tag">98 max</span></div></section>
+ <ul class="legend">
+ <li><b>As</b> vaut 1 ou 11</li><li><b>Valet</b> change le sens</li><li><b>Dame</b> fait +10 ou −10</li><li><b>Roi</b> remet le total à 70</li><li><b>Joker</b> vaut de 1 à 9</li><li><b>Dizaine</b> : tu distribues 1 à 9 gorgées</li><li><b>Département</b> trouvé : les autres boivent 3</li><li><b>Oubli de pioche</b> : 1 gorgée</li></ul>`}
+
+function paintLobby(v){
+ const host=S.mode==='host',con=conns(),code=esc(String(S.code||'').toUpperCase());
+ $('#app').innerHTML=`<section class="lobby"><h2>Salon ouvert</h2><p>Donne ce code à tes amis. Ils ouvrent cette page sur leur téléphone, choisissent « Rejoindre » et tapent :</p>
+ <div class="code">${code}</div>
+ <ol class="names">${v.players.map((p,i)=>`<li><span>${i+1}</span><b>${esc(p&&p.name)}</b><em>${p&&p.cid===S.cid?'toi':''}${i===0?' · hôte':''}${p&&!con.has(p.cid)?' · hors ligne':''}</em></li>`).join('')}</ol>
+ ${host?`<p>${v.players.length<2?'En attente d\'au moins un autre joueur…':v.players.length+' joueurs prêts.'}</p><div class="row"><button class="ghost" data-a="leave">Fermer le salon</button><button data-a="launch" ${v.players.length<2?'disabled':''}>Lancer la partie</button></div>`
+ :`<p>En attente que l'hôte lance la partie…</p><div class="row"><button class="ghost" data-a="leave">Quitter le salon</button></div>`}</section>`}
+function paintWait(){
+ $('#app').innerHTML=`<section class="lobby"><h2>Connexion au salon</h2><div class="code">${esc(String(S.code||'').toUpperCase())}</div>
+ <p>On cherche l'hôte de ce salon… Si rien ne se passe, vérifie le code et que l'hôte a bien la page ouverte.</p>
+ <div class="row"><button class="ghost" data-a="leave">Annuler</button></div></section>`}
+
+function paintGame(V,me){
+ const loc=S.mode==='local',n=V.players.length,cp=V.players[V.cur]||{name:'?'},nx=V.players[((V.cur+V.dir)%n+n)%n]||cp,my=loc||me===V.cur,h=(loc?V.hands[V.cur]:V.hands[me])||[],con=conns();
+ const d=V.dep;let depRes='';
+ if(d&&d.st==='ok')depRes=`<div class="dep"><span class="good">${esc(cp.name)} a trouvé : ${esc(depLabel(num(d.n)))} !</span> Tous les autres boivent 3 gorgées.</div>`;
+ else if(d&&d.st==='ko')depRes=`<div class="dep"><span class="bad">Raté</span> : « ${esc(d.ans)} ». Le n°${num(d.n)}, c'est ${esc(depLabel(num(d.n)))}.</div>`;
+ const owing=V.players.map((q,i)=>({q,i})).filter(x=>x.q.owe>0),block=owing.length>0&&V.phase!=='over';
+ const drink=block?`<div class="drink"><h3>Avant de continuer, on boit !</h3><ul>${owing.map(({q,i})=>{const mine=loc||i===me,can=mine||(S.mode==='host'&&!con.has(q.cid));
+  return `<li><span><b>${esc(q.name)}</b>${!loc&&i===me?' (toi)':''} : ${q.owe} gorgée${q.owe>1?'s':''}</span>${can?`<button data-a="drank" data-i="${i}">${mine?(loc?esc(q.name)+' a bu':'J\'ai bu'):'Valider pour '+esc(q.name)}</button>`:'<em>en attente…</em>'}</li>`}).join('')}</ul><p>La partie reprend quand tout le monde a validé.</p></div>`:'';
+ const cards=dis=>`<div class="cards">${h.map((c,i)=>cardHTML(c,'button',dis||block?'disabled':`data-a="card" data-i="${i}" ${opts(c,V.total).length?'':'disabled'}`)).join('')}</div>`;
+ let hand='';
+ if(V.phase==='over')hand=`<h2>Fin de la manche</h2>${isBoss()?'<div class="row"><button data-a="again">Revanche</button></div>':'<p class="hint">En attente de l\'hôte…</p>'}`;
+ else if(!loc&&me<0)hand=`<h2>Tu regardes la partie</h2><p class="hint">Tu pourras jouer dès la prochaine partie lancée par l'hôte.</p>`;
+ else if(loc&&V.phase==='cover')hand=`<div class="cover"><h2>Au tour de ${esc(cp.name)}</h2><p class="hint">Passe l'appareil à ${esc(cp.name)}. Les autres, on ne regarde pas !</p>
+  <div class="cards">${h.map(()=>'<div class="card back"></div>').join('')}</div><button data-a="reveal">Je suis ${esc(cp.name)}, voir mes cartes</button></div>`;
+ else if(!my){
+  const w=V.ev.length?`${cp.name} distribue ${num(V.ev[0].n)} gorgée${num(V.ev[0].n)>1?'s':''}…`:V.phase==='after'?`${cp.name} a posé sa carte et doit piocher.`:`${cp.name} choisit sa carte…`;
+  const off=S.mode==='host'&&cp.cid&&!con.has(cp.cid);
+  hand=`<h2>Au tour de ${esc(cp.name)}</h2><p class="hint">${esc(w)} Après, c'est à ${esc(nx.name)}.</p>${depRes}<p class="hint">Tes cartes :</p>${cards(true)}
+  ${off?`<div class="warn">${esc(cp.name)} semble hors ligne. <button class="ghost" data-a="skip">Passer son tour</button></div>`:''}`}
+ else if(V.phase==='play')hand=`<h2>${esc(cp.name)}, à toi de jouer</h2><p class="hint">${block?'Attends que tout le monde ait validé ses gorgées.':'Choisis une carte. Les cartes grisées feraient dépasser 98.'}</p>${cards(false)}`;
+ else if(V.phase==='after'){
+  const dep=d&&d.st==='open'?`<div class="dep"><b>Département n°${num(d.n)} ?</b> Si tu le connais, tous les autres boivent 3 gorgées.<form id="depf"><input id="depi" autocomplete="off" placeholder="Nom du département" aria-label="Nom du département"><button>Valider</button></form></div>`:depRes;
+  hand=`<h2>${esc(cp.name)} : total ${V.total}</h2><p class="hint">${V.drawn?`C'est pioché. ${loc?'Passe l\'appareil à':'Au tour de'} ${esc(nx.name)} ensuite.`:'N\'oublie pas de piocher avant de passer la main…'}</p>${dep}
+  ${cards(true)}<div class="row"><button data-a="draw" ${V.drawn?'disabled':''}>Piocher</button><button class="ghost" data-a="next">Joueur suivant</button></div>`}
+ $('#app').innerHTML=`<section class="board">
+  <div class="mid">
+   <div class="pile">${V.top?cardHTML(V.top):'<div class="empty">Aucune carte posée</div>'}<span>Défausse</span></div>
+   <div class="tot"><small>Total</small><span class="num${V.total>=88?' hot':''}">${V.total}</span><div class="bar"><i style="width:${Math.min(100,V.total/98*100)}%"></i></div><small>${98-V.total} avant 98</small></div>
+   <div class="pile"><div class="card back"></div><span>Pioche : ${V.deckN}</span></div>
+  </div>
+  <p class="dir">Sens du jeu : <b>${V.dir>0?'↻ ordre des joueurs':'↺ sens inverse'}</b> · ensuite : <b>${esc(nx.name)}</b></p>
+  <ol class="players">${V.players.map((q,i)=>`<li class="${i===V.cur?'on':''}${i===V.over?' out':''}"><div><div class="nm">${esc(q.name)}${!loc&&q.cid===S.cid?' (toi)':''}</div><div class="info">${(V.hands[i]||[]).length} cartes · <b>${q.sips}</b> gorgée${q.sips>1?'s':''}${!loc&&!con.has(q.cid)?' · hors ligne':''}</div></div><button data-a="plus" data-i="${i}" aria-label="Ajouter une gorgée à ${esc(q.name)}">+1</button></li>`).join('')}</ol>
+ </section>
+ ${drink}<section class="hand">${hand}</section>
+ <details class="log"><summary>Journal de la partie</summary><ol>${V.log.map(m=>`<li>${esc(m)}</li>`).join('')}</ol></details>`}
+
+function paint(){
+ const ae=document.activeElement,keep=ae&&ae.id&&ae.tagName==='INPUT'&&ae.type!=='checkbox'?{id:ae.id,v:ae.value,a:ae.selectionStart,b:ae.selectionEnd}:null;
+ const v=lastView=view();
+ const online=S.mode!=='local'&&S.code;
+ $('#hbtn').innerHTML=`${online?`<span class="pill">Salon ${esc(S.code.toUpperCase())}</span>`:''}<button class="ghost" data-a="rules">Règles</button>${v.kind==='game'||online?'<button class="ghost" data-a="quit">Quitter</button>':''}`;
+ try{
+  if(v.kind==='setup')paintSetup();else if(v.kind==='lobby')paintLobby(v);else if(v.kind==='wait')paintWait();else paintGame(v.V,v.me);
+ }catch(e){$('#app').innerHTML='<section class="lobby"><h2>Oups</h2><p>Données de partie illisibles. Quitte et relance.</p></section>'}
+ if(keep){const el=document.getElementById(keep.id);if(el){el.value=keep.v;el.focus({preventScroll:true});try{el.setSelectionRange(keep.a,keep.b)}catch(e){}}}
+ if(v.kind==='game'){const V=v.V;
+  if(S.mode==='client'){const m=V.msg&&typeof V.msg==='object'?V.msg:null,id=m?num(m.id):0;if(lastMsg!==null&&id!==lastMsg&&m)toast(String(m.txt||'').slice(0,200));lastMsg=id}
+  if(V.ev.length&&V.phase==='after'&&(S.mode==='local'||v.me===V.cur)){ui=false;drawDiz(V);return}
+  if(V.phase==='over'){ui=false;drawOver(V);return}}
+ else lastMsg=null;
+ if(!ui)close()}
+
+/* ---------- événements ---------- */
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.matches('.names input[data-i]')){S.names[+t.dataset.i]=t.value;save()}
+ else if(t.id==='myname'){S.myName=t.value;save()}
+ else if(t.id==='codein'){codeDraft=t.value}});
+document.addEventListener('change',e=>{if(e.target.id==='hide'){S.hide=e.target.checked;save()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='depf')return;const v=$('#depi').value.trim();if(v)act({t:'dep',v:v.slice(0,40)})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui)close();if(e.key==='Enter'&&e.target.id==='codein'){e.preventDefault();$('[data-a=joinroom]').click()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,i=+b.dataset.i,lv=lastView;
+ if(a==='rules')rules();
+ else if(a==='close')close();
+ else if(a==='add'){S.names.push('Joueur '+(S.names.length+1));sync();const f=$('#nm'+(S.names.length-1));f&&f.select()}
+ else if(a==='rm'){S.names.splice(i,1);sync()}
+ else if(a==='start'){const ns=S.names.map((x,k)=>x.trim()||'Joueur '+(k+1));S.names=ns;S.mode='local';S.players=ns.map(name=>({name,sips:0,losses:0,cid:null}));deal(Math.floor(Math.random()*ns.length));sync()}
+ else if(a==='mkroom'||a==='joinroom'){
+  const nm=($('#myname')||{}).value||'';S.myName=nm.trim().slice(0,20);
+  if(!S.myName){toast("Entre d'abord ton prénom.");$('#myname')&&$('#myname').focus();return}
+  if(a==='mkroom'){const al='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let k=0;k<5;k++)c+=al[Math.floor(Math.random()*al.length)];
+   S.mode='host';S.screen='lobby';S.lobby=[{cid:S.cid,name:S.myName}];S.seen={};S.code=c;S.msg=null}
+  else{const c=String(codeDraft||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length!==5){toast('Le code fait 5 caractères.');return}
+   S.mode='client';S.code=c;S.acts=[];G=null;lastPres=null}
+  save();paint();enterRoom(S.code)}
+ else if(a==='leave')leaveRoom();
+ else if(a==='launch'){if(S.mode!=='host'||(S.lobby||[]).length<2)return;S.players=S.lobby.map(p=>({name:p.name,cid:p.cid,sips:0,losses:0}));deal(Math.floor(Math.random()*S.players.length));sync()}
+ else if(a==='reveal'){if(S.mode==='local'&&S.phase==='cover'){S.phase='play';checkLose();sync()}}
+ else if(a==='card'){if(!lv||lv.kind!=='game')return;const V=lv.V,h=V.hands[S.mode==='local'?V.cur:lv.me]||[],c=h[i],o=opts(c,V.total);if(!o.length)return;
+  if(o.length===1)act({t:'card',i,k:0});else{pick=i;ui=true;
+   modal(`<h2>${NM[c.r]}</h2><p>Total actuel : <b>${V.total}</b>. Quelle valeur ?</p><div class="opts">${o.map((x,k)=>`<button data-a="opt" data-k="${k}">${x.l} → ${x.t}</button>`).join('')}</div><div class="row"><button class="ghost" data-a="close">Annuler</button></div>`)}}
+ else if(a==='opt'){close();act({t:'card',i:pick,k:+b.dataset.k})}
+ else if(a==='al'){const V=lv&&lv.V;if(!V||!V.ev.length)return;const n=num(V.ev[0].n),left=n-alloc.a.reduce((x,y)=>x+y,0),d=+b.dataset.d;if(d>0&&!left)return;alloc.a[i]=Math.max(0,alloc.a[i]+d);drawDiz(V)}
+ else if(a==='alok')act({t:'alok',a:alloc.a.slice()});
+ else if(a==='alskip')act({t:'alskip'});
+ else if(a==='draw')act({t:'draw'});
+ else if(a==='next'){act({t:'next'});window.scrollTo({top:0})}
+ else if(a==='plus')act({t:'plus',i});
+ else if(a==='drank')act({t:'drank',i});
+ else if(a==='skip'){if(S.mode==='host'){skipTurn();sync()}}
+ else if(a==='quit'){ui=true;modal(S.mode==='local'?`<h2>Quitter la partie ?</h2><p>La manche en cours sera perdue. Les noms des joueurs sont gardés.</p><div class="row"><button class="ghost" data-a="close">Continuer à jouer</button><button data-a="quitok">Quitter</button></div>`
+  :`<h2>Quitter le salon ?</h2><p>${S.mode==='host'?'Tu es l\'hôte : la partie s\'arrête pour tout le monde.':'Tu pourras revenir avec le même code tant que la partie continue.'}</p><div class="row"><button class="ghost" data-a="close">Rester</button><button data-a="leave">Quitter</button></div>`)}
+ else if(a==='quitok'){S.screen='setup';S.phase='';close();sync()}
+ else if(a==='newgame'){close();if(S.mode==='host'){S.screen='lobby';S.lobby=[{cid:S.cid,name:S.myName}];onRoom(RM?RM.peers():[]);sync()}else{S.screen='setup';sync()}}
+ else if(a==='again'){if(isBoss()&&S.screen==='game'){deal(S.over>=0?S.over:0);sync()}}
+});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&ui)close()});
+paint();
+}
+</script>
+</body>
+</html>
