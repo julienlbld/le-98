@@ -98,6 +98,22 @@ button.card.dead{opacity:.42;filter:grayscale(.6)}
 details.log{margin-top:16px;background:#00000030;border-radius:14px;padding:10px 14px}
 details.log summary{cursor:pointer;font-weight:700;min-height:28px}
 details.log ol{margin:8px 0 0;padding-left:20px;font-size:14px;color:var(--mut);max-height:240px;overflow:auto}
+/* tableaux des règles */
+.ferr{color:#ffb199!important;font-weight:700}
+input[aria-invalid=true]{border-color:#ff7a59!important}
+.box.wide{width:min(680px,100%)}
+.box .act{background:var(--bg);bottom:-22px;margin-bottom:-22px;padding:10px 0 22px}
+.box .rt{width:100%;border-collapse:collapse;margin:0 0 18px;font-size:15px;line-height:1.4}
+.rt caption{text-align:left;font:400 20px/1.2 'Alfa Slab One',serif;color:var(--acc);padding:4px 0 8px}
+.rt thead th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;padding:0 10px 6px}
+.rt tbody tr{border-top:1px solid #ffffff25}
+.rt tbody th,.rt td{padding:10px;text-align:left;vertical-align:middle}
+.rt tbody th{width:132px;font-weight:700}
+.rt td b{color:var(--acc)}
+.rt .rcs{display:flex;gap:4px;margin-bottom:4px}
+.rt .card{width:44px;height:62px;padding:4px 5px;border-radius:6px;box-shadow:0 2px 5px #0006;grid-template-rows:auto 1fr}
+.rt .card .r{font-size:17px}.rt .card .s{font-size:22px}.rt .card .p{display:none}.rt .card.joker .s{font-size:8px}
+@media(max-width:420px){.rt tbody th{width:112px}.rt tbody th,.rt td{padding:8px 6px}.rt .card{width:40px;height:56px}}
 /* modale */
 .modal{position:fixed;inset:0;background:#0a0204c0;display:grid;place-items:center;padding:16px;z-index:10}
 .modal[hidden]{display:none}
@@ -435,6 +451,7 @@ if(!S||!Array.isArray(S.names))S={screen:'setup',names:['Joueur 1','Joueur 2','J
 if(S.screen==='game'&&!Array.isArray(S.deck))S.screen='setup';
 S.mode=S.mode||'local';S.opt={...defOpt(),...(S.opt||{})};S.ages=Array.isArray(S.ages)?S.ages:[];S.mons=Array.isArray(S.mons)?S.mons:[];S.myAge=S.myAge||'';S.myMon=S.myMon||'';S.cid=S.cid||Math.random().toString(36).slice(2,12);S.seq=S.seq||0;S.acts=S.acts||[];S.seen=S.seen||{};S.myName=S.myName||'';
 const save=()=>{try{localStorage.setItem('le98',JSON.stringify(S))}catch(e){}};
+let ageErr='';
 let finT=null,loseSeen={},loseT=null,depSeen={},depTimer=null,ui=false,pick=-1,toastT,R,RM=null,G=null,lastPres=null,lastMsg=null,alloc={id:-1,a:[]},peersNow=[],lastView=null,connKey='',codeDraft='',lastModal='';
 const P=()=>S.players[S.cur];
 const log=m=>{S.log.unshift(m);S.log.length=Math.min(S.log.length,60)};
@@ -616,7 +633,7 @@ function view(){
  if(S.screen==='game')return{kind:'game',V:{...S,top:S.discard[S.discard.length-1],deckN:S.deck.length,riv:S.riv?{...S.riv,deckN:S.riv.deck?S.riv.deck.length:0}:null},me:S.mode==='host'?S.players.findIndex(p=>p.cid===S.cid):S.cur};
  return{kind:'setup'}}
 
-function modal(h){if(!$('#modal').hidden&&h===lastModal)return;lastModal=h;$('#box').innerHTML=h;$('#modal').hidden=false;const f=$('#box input,#box button:not(:disabled)');f&&f.focus({preventScroll:true})}
+function modal(h){if(!$('#modal').hidden&&h===lastModal)return;lastModal=h;$('#box').classList.remove('wide');$('#box').innerHTML=h;$('#modal').hidden=false;const f=$('#box input,#box button:not(:disabled)');f&&f.focus({preventScroll:true})}
 function close(){ui=false;lastModal='';$('#modal').hidden=true}
 
 function finTick(){finT=null;const f=S.fin;if(S.mode==='client'||!f||f.st!=='lose'||S.screen!=='game')return;const l=LOSE_MS-(Date.now()-num(f.t0));if(l<=0){f.st='ready';fx('ready');sync()}else finT=setTimeout(finTick,Math.min(l,1000)+20)}
@@ -629,24 +646,43 @@ function drawDiz(V){const e=V.ev[0],n=num(e.n);if(alloc.id!==e.id)alloc={id:e.id
  <ul class="alloc">${V.players.map((p,i)=>i===V.cur?'':`<li><span>${esc(p.name)}</span><button data-a="al" data-i="${i}" data-d="-1" aria-label="Retirer" ${alloc.a[i]?'':'disabled'}>−</button><b>${alloc.a[i]}</b><button data-a="al" data-i="${i}" data-d="1" aria-label="Ajouter" ${left?'':'disabled'}>+</button><button class="ghost tout" data-a="alall" data-i="${i}" ${alloc.a[i]===n?'disabled':''}>Tout</button></li>`).join('')}</ul>
  <p>Reste à distribuer : <b>${left}</b>. Répartis avec + et −, ou donne <b>tout</b> à une seule personne.</p>
  <div class="row"><button class="ghost" data-a="alskip">Ne pas compter</button><button data-a="alok" ${left?'disabled':''}>Valider</button></div>`)}
-function rules(){ui=true;modal(`<h2>Règles du 98</h2><ul>
- <li>Chaque joueur a <b>4 cartes</b>. À ton tour, pose une carte : sa valeur s'ajoute au total, puis <b>pioche</b>.</li>
- <li>Si tu passes au joueur suivant sans avoir pioché, tu bois <b>1 gorgée</b>.</li>
- <li>Le total ne doit <b>jamais dépasser 98</b>. Le premier qui ne peut plus poser de carte sans dépasser perd.</li>
- <li>Cartes 2 à 10 : leur valeur. <b>As</b> : 1 ou 11. <b>Valet</b> : change le sens du jeu (total inchangé). <b>Dame</b> : +10 ou −10 (le total ne descend pas sous 0). <b>Roi</b> : le total passe à 70. <b>Joker</b> : de 1 à 9 au choix.</li>
- <li><b>Qui commence</b> : le plus jeune joue en premier. À la revanche, c'est le perdant.</li>
- <li><b>Difficulté</b> : facile = gorgées divisées par 1,5 (arrondi, au moins 1), moyen = normal, difficile = gorgées doublées.</li>
- <li><b>Dizaine</b> : tomber sur 10, 20… 90 fait distribuer autant de gorgées que la dizaine (30 = 3, 70 = 7). Pas de département sur une dizaine.</li>
- <li><b>Gorgées</b> : chaque joueur qui doit boire valide avec « J'ai bu ». Tant que ce n'est pas fait, personne ne peut poser de carte.</li>
- <li><b>Course au département</b> : dès qu'une carte est posée, tout le monde peut taper le département du total (72 = Sarthe, 92 = Hauts-de-Seine). Celui qui a posé la carte a 3 secondes d'avance, puis le premier qui trouve fait boire 3 gorgées à tous les autres (6 si la carte est le 7 de pique). Une seule tentative par joueur, jusqu'à la carte suivante. Option désactivable.</li>
- <li><b>La rivière</b> : le perdant choisit 6 à 10 cartes posées en ligne, face visible. Il devine si la carte tirée sera plus haute ou plus basse que la carte en cours. Juste : il avance. Faux : il boit autant de gorgées que le numéro de la carte et repart au début. Même valeur : les autres boivent ce nombre de gorgées. Il gagne quand il a passé toute la rivière. On ne peut la quitter qu'après 10 cartes jouées. À partir de là, le perdant peut aussi demander de l'aide à un autre joueur, 3 fois au plus : l'aidant joue jusqu'à sa première erreur (il boit alors à sa place) et, s'il termine la rivière, le perdant fait cul sec.</li>
- <li><b>Fin de manche</b> : le perdant a 10 secondes pour digérer sa défaite, puis chacun clique « Prêt pour la rivière » (le temps de se resservir).</li>
- <li><b>Distribution</b> : sur une dizaine, répartis les gorgées entre plusieurs joueurs ou donne-les toutes à une seule personne avec « Tout ».</li>
- <li><b>Son</b> : le bouton haut-parleur en haut coupe ou remet les bruitages.</li>
- <li>Au-delà de 5 joueurs, on joue avec deux paquets.</li>
- <li><b>En ligne</b> : un joueur crée un salon, les autres ouvrent la même page sur leur téléphone et tapent le code.</li></ul>
+const RCARDS=[
+ [[{r:'2',s:'♣'},{r:'10',s:'♥'}],'2 à 10','Ajoute <b>sa valeur</b> au total : un 6 fait +6.'],
+ [[{r:'A',s:'♠'}],'As','Ajoute <b>1 ou 11</b>, à toi de choisir.'],
+ [[{r:'J',s:'♦'}],'Valet','<b>Change le sens du jeu</b>. Le total ne bouge pas.'],
+ [[{r:'Q',s:'♥'}],'Dame','<b>+10 ou −10</b>, à toi de choisir. Le total ne descend jamais sous 0.'],
+ [[{r:'K',s:'♣'}],'Roi','Met le total <b>à 70</b>, quel que soit le total avant.'],
+ [[{r:'X',s:''}],'Joker','Ajoute <b>de 1 à 9</b>, à toi de choisir.'],
+ [[{r:'7',s:'♠'}],'7 de pique','Ajoute 7 et <b>double les gorgées</b> de la course au département : 6 au lieu de 3 (option désactivable).']];
+const RGAME=[
+ ['Ton tour','Tu as <b>4 cartes</b>. Pose une carte, puis <b>pioche</b>. Si tu passes au joueur suivant sans avoir pioché, tu bois <b>1 gorgée</b>.'],
+ ['Défaite','Le total ne doit <b>jamais dépasser 98</b>. Le premier qui ne peut plus poser de carte sans dépasser perd.'],
+ ['Qui commence','<b>Le plus jeune</b> joue en premier. À la revanche, c\'est le perdant.'],
+ ['Dizaine','Tomber sur 10, 20… 90 te fait distribuer autant de gorgées que la dizaine : <b>30 = 3, 70 = 7</b>. Répartis-les, ou donne-les toutes à une personne avec « Tout ». Pas de département sur une dizaine.'],
+ ['Département','Dès qu\'une carte est posée, tape le département du total (72 = Sarthe). Celui qui a posé la carte a <b>3 secondes d\'avance</b>. Le premier qui trouve fait boire <b>3 gorgées à tous les autres</b>. Une seule tentative par joueur, jusqu\'à la carte suivante. Option désactivable.'],
+ ['Gorgées','Chacun valide avec <b>« J\'ai bu »</b>. Tant que ce n\'est pas fait, personne ne peut poser de carte.'],
+ ['Difficulté','<b>Facile</b> : gorgées divisées par 1,5 (arrondi, au moins 1). <b>Moyen</b> : normal. <b>Difficile</b> : gorgées doublées.'],
+ ['Fin de manche','Le perdant a <b>10 secondes</b> pour digérer sa défaite, puis chacun clique « Prêt pour la rivière ».']];
+const RRIV=[
+ ['Le but','Le perdant choisit <b>6 à 10 cartes</b> posées en ligne, face visible. Il devine si la carte tirée sera plus haute ou plus basse que la carte en cours, et gagne quand il a passé toute la ligne.'],
+ ['Juste','Il <b>avance</b> d\'une carte. Un Joker est une passe gratuite.'],
+ ['Faux','Il boit autant de gorgées que <b>le numéro de la carte</b> et repart au début.'],
+ ['Même valeur','<b>Les autres</b> boivent ce nombre de gorgées.'],
+ ['Sortie et aide','Possibles après <b>10 cartes jouées</b>. Le perdant peut demander de l\'aide 3 fois au plus : l\'aidant joue jusqu\'à sa première erreur (il boit alors à sa place). S\'il termine la rivière, le perdant fait cul sec.']];
+const RPLUS=[
+ ['Paquets','Au-delà de 5 joueurs, on joue avec <b>deux paquets</b>.'],
+ ['En ligne','Un joueur crée un salon. Les autres ouvrent la même page sur leur téléphone, indiquent <b>leur prénom et leur âge</b>, puis tapent le code.'],
+ ['Son','Le bouton haut-parleur en haut coupe ou remet les bruitages.']];
+const rtab=(cap,h1,h2,rows)=>`<table class="rt"><caption>${cap}</caption><thead><tr><th scope="col">${h1}</th><th scope="col">${h2}</th></tr></thead><tbody>${rows}</tbody></table>`;
+const rrows=l=>l.map(([k,v])=>`<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('');
+function rules(){ui=true;modal(`<h2>Règles du 98</h2>
+ <p>Pose une carte à ton tour, sa valeur s'ajoute au total. Ne dépasse jamais 98.</p>
+ ${rtab('Les cartes','Carte','Ce qu\'elle fait',RCARDS.map(([c,k,v])=>`<tr><th scope="row"><div class="rcs" aria-hidden="true">${c.map(x=>cardHTML(x)).join('')}</div>${k}</th><td>${v}</td></tr>`).join(''))}
+ ${rtab('La partie','Moment','Règle',rrows(RGAME))}
+ ${rtab('La rivière','Situation','Règle',rrows(RRIV))}
+ ${rtab('Bon à savoir','Sujet','Détail',rrows(RPLUS))}
  <p style="color:var(--mut);font-size:14px">À consommer avec modération : une gorgée peut être d'eau ou de soft.</p>
- <div class="row"><button data-a="close">Compris</button></div>`)}
+ <div class="row act"><button data-a="close">Compris</button></div>`);$('#box').classList.add('wide');$('#box').scrollTop=0}
 
 function optHTML(){const o=S.opt;
  return`<div class="optbox"><h3>Options de partie</h3>
@@ -658,7 +694,8 @@ function optHTML(){const o=S.opt;
 const optSum=o=>o?`${DIFF[o.diff]||'Moyen'} · départements ${o.dep?'oui':'non'}${o.dep?' · 7 de pique '+(o.sept?'oui':'non'):''} · rivière ${o.riv?'oui':'non'}`:'';
 function paintSetup(){
  const on=R===undefined?`<p>Connexion au service multijoueur…</p>`:!R?`<div class="warn">Le jeu en ligne n'est pas disponible ici. Vérifie ta connexion internet puis recharge la page.</div>`:
- `<div class="row" style="margin-bottom:10px"><input id="myname" maxlength="20" placeholder="Ton prénom" aria-label="Ton prénom" value="${esc(S.myName)}"><input id="myage" class="age" type="number" inputmode="numeric" min="1" max="119" placeholder="Âge" aria-label="Ton âge" value="${esc(S.myAge)}">${monSel('mymon',S.myMon,'')}</div>
+ `<div class="row" style="margin-bottom:10px"><input id="myname" maxlength="20" placeholder="Ton prénom" aria-label="Ton prénom" value="${esc(S.myName)}"><input id="myage" class="age" type="number" inputmode="numeric" min="1" max="119" placeholder="Âge" aria-label="Ton âge (obligatoire)" required aria-describedby="agemsg" ${ageErr?'aria-invalid="true"':''} value="${esc(S.myAge)}">${monSel('mymon',S.myMon,'')}</div>
+ <p id="agemsg" class="${ageErr?'ferr':'hint'}" role="status" style="margin:0 0 10px;font-size:14px">${ageErr||"L'âge est obligatoire pour créer ou rejoindre un salon. Le mois est facultatif."}</p>
  <div class="row"><button data-a="mkroom">Créer un salon</button></div><p style="margin-top:6px;font-size:13px">Le salon utilise les options de partie ci-dessus.</p>
  <p style="margin-top:14px">Ou rejoins un salon existant :</p>
  <div class="row"><input id="codein" class="codein" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="CODE" aria-label="Code du salon" autocomplete="off" value="${esc(codeDraft)}"><button class="ghost" data-a="joinroom">Rejoindre</button></div>`;
@@ -827,7 +864,7 @@ function paint(){
 /* ---------- événements ---------- */
 document.addEventListener('input',e=>{const t=e.target;
  if(t.matches('input[data-g]')){S.ages[+t.dataset.g]=t.value;save();return}
- if(t.id==='myage'){S.myAge=t.value;save();return}
+ if(t.id==='myage'){S.myAge=t.value;save();if(ageErr&&ageOf(t.value)!==null){ageErr='';paint()}return}
  if(t.matches('.names input[data-i]')){S.names[+t.dataset.i]=t.value;save()}
  else if(t.id==='myname'){S.myName=t.value;save()}
  else if(t.id==='codein'){codeDraft=t.value}});
@@ -845,6 +882,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='mkroom'||a==='joinroom'){
   const nm=($('#myname')||{}).value||'';S.myName=nm.trim().slice(0,20);S.myAge=(($('#myage')||{}).value||'').trim();S.myMon=(($('#mymon')||{}).value||'');
   if(!S.myName){toast("Entre d'abord ton prénom.");$('#myname')&&$('#myname').focus();return}
+  if(ageOf(S.myAge)===null){ageErr=`Indique ton âge (entre 1 et 119 ans) avant de ${a==='mkroom'?'créer':'rejoindre'} un salon.`;save();paint();$('#myage')&&$('#myage').focus();return}
+  ageErr='';
   if(a==='mkroom'){const al='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let k=0;k<5;k++)c+=al[Math.floor(Math.random()*al.length)];
    S.mode='host';S.screen='lobby';S.lobby=[{cid:S.cid,name:S.myName}];S.seen={};S.code=c;S.msg=null}
   else{const c=String(codeDraft||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length!==5){toast('Le code fait 5 caractères.');return}
