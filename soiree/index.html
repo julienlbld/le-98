@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#24050d">
+<title>Soirée privée</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#3b0a17;--bg2:#24050d;--ink:#fbefe3;--mut:#e2bfc5;--card:#fffaf0;--cink:#1d1416;--acc:#ffcc33;--ok:#7be0a1}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg)}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,.t{font-family:'Alfa Slab One',Georgia,serif;font-weight:400;line-height:1.1;text-wrap:balance}
+button{font:inherit;font-weight:700;cursor:pointer;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--acc);color:#2a0610;touch-action:manipulation}
+button:hover{filter:brightness(1.1)}
+button.g{background:transparent;color:var(--ink);border:2px solid #ffffff60;font-weight:500}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#bar{flex:none;display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 12px;background:var(--bg2);font-size:14px}
+#bar .t{font-size:18px;color:var(--acc);font-variant-numeric:tabular-nums}
+#bar.fin .t{color:#fff}
+#bar span{flex:1}
+#bar button{min-height:36px;padding:0 12px;font-size:14px}
+#jeu{flex:1;width:100%;border:0;min-height:0;background:var(--bg)}
+#ecran{flex:1;overflow-y:auto;overscroll-behavior:contain;display:grid;place-items:center;padding:20px 16px}
+.carte{width:min(100%,420px);background:var(--card);color:var(--cink);border-radius:18px;padding:26px 22px;box-shadow:0 12px 30px #0008}
+.carte h1{font-size:32px;margin:0 0 10px;color:#a50d26}
+.carte h2{font-size:19px;margin:22px 0 6px}
+.carte p{margin:0 0 14px}
+.carte button{width:100%;margin-top:8px}
+.carte button.g{color:var(--cink);border-color:#1d141680}
+.carte :focus-visible{outline-color:#a50d26}
+.carte label{font-weight:700;display:block;margin-bottom:4px}
+.carte input{font:inherit;width:100%;min-height:48px;padding:0 12px;border-radius:10px;border:2px solid #1d141680;background:#fff;color:var(--cink)}
+.carte .err{color:#a50d26;font-weight:700;margin:6px 0 0}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:#1d141612}
+li b{flex:1 1 90px;overflow-wrap:anywhere}
+li b:has(+button){flex-basis:100%}
+.carte li button{flex:1;width:auto;margin:0;padding:0 14px}
+#dem{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:auto;background:var(--card);color:var(--cink);border-radius:16px;padding:12px 14px;box-shadow:0 8px 30px #000c;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#dem p{flex:1 1 100%;margin:0;overflow-wrap:anywhere}
+#dem button{flex:1}
+#dem button.g{color:var(--cink);border-color:#1d141680}
+</style>
+<script src="https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js" integrity="sha384-Bi12oAdYr14AFkifhhBlMiJVpDvueq9uEXPV1B+vtGzvngGIdSIi/k4kDG+YDnyY" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="bar" hidden><div class="t" id="tps" role="timer" aria-label="Temps restant"></div><span>avant la fermeture</span><button class="g" id="gerer" hidden>Joueurs</button></div>
+<main id="ecran"><div class="carte" id="c" aria-live="polite"><p>Chargement…</p></div></main>
+<div id="dem" role="alert" hidden></div>
+<script>
+(()=>{'use strict';
+const DUREE=window.LE98_DUREE||3600e3,BROKERS=window.LE98_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sub=crypto.subtle,te=new TextEncoder,td=new TextDecoder;
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const rnd=n=>b64(crypto.getRandomValues(new Uint8Array(n)));
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del=k=>{try{localStorage.removeItem(k)}catch(e){}};
+const sha=async s=>new Uint8Array(await sub.digest('SHA-256',te.encode(s)));
+const aes=raw=>sub.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+const seal=async(k,o)=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await sub.encrypt({name:'AES-GCM',iv},k,te.encode(JSON.stringify(o)))),r=new Uint8Array(12+c.length);r.set(iv);r.set(c,12);return b64(r)};
+const open=async(k,s)=>{const b=un64(s);return JSON.parse(td.decode(await sub.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))))};
+const EC={name:'ECDH',namedCurve:'P-256'};
+const partage=async(priv,pub)=>sub.deriveKey({name:'ECDH',public:await sub.importKey('raw',un64(pub),EC,false,[])},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+const paire=async store=>{let j=store.jwk;if(!j){const p=await sub.generateKey(EC,true,['deriveKey']);j=store.jwk=await sub.exportKey('jwk',p.privateKey);store.pub=b64(await sub.exportKey('raw',p.publicKey))}
+ return sub.importKey('jwk',j,EC,false,['deriveKey'])};
+const show=h=>{$('#c').innerHTML=h;$('#ecran').hidden=false};
+const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+let clients=[],fin=0,horloge=null,surFin=null,finie=false;
+const envoyer=(t,m)=>clients.forEach(c=>{if(c.connected)c.publish(t,m,{qos:1})});
+function relier(topics,recu,pret){
+ clients=BROKERS.map(u=>{const c=mqtt.connect(u,{keepalive:20,reconnectPeriod:3000,connectTimeout:10000,clean:true,clientId:'s98_'+rnd(8)});
+  c.on('connect',()=>c.subscribe(topics,{qos:1},()=>pret&&pret()));c.on('message',(t,m)=>{Promise.resolve(recu(t,m.toString())).catch(()=>{})});c.on('error',()=>{});return c})}
+const couper=()=>{const l=clients;clients=[];setTimeout(()=>l.forEach(c=>{try{c.end(true)}catch(e){}}),1500)};
+function tic(){if(!fin||finie)return;const r=fin-Date.now();if(r<=0){surFin();return}$('#tps').textContent=clock(r);$('#bar').classList.toggle('fin',r<300e3)}
+function compter(f,cb){fin=f;surFin=cb;finie=false;clearInterval(horloge);horloge=setInterval(tic,500);$('#bar').hidden=false;tic()}
+document.addEventListener('visibilitychange',tic);
+function fermer(){finie=true;fin=0;clearInterval(horloge);const f=$('#jeu');if(f)f.remove();$('#bar').hidden=true;$('#dem').hidden=true;del('le98s')}
+let blob=null;
+async function dechiffrer(k){if(!blob){const r=await fetch('jeu.bin',{cache:'no-cache'});if(!r.ok)throw new Error('reseau');blob=new Uint8Array(await r.arrayBuffer())}
+ return td.decode(await sub.decrypt({name:'AES-GCM',iv:blob.slice(0,12)},await aes(un64(k)),blob.slice(12)))}
+function lancer(html){const f=document.createElement('iframe');f.id='jeu';f.title='Le jeu';f.allow='autoplay;fullscreen;clipboard-write;screen-wake-lock';f.srcdoc=html;$('#ecran').hidden=true;$('#ecran').before(f)}
+
+/* ---------- joueur invité ---------- */
+async function invite(lien){
+ const f=parseInt(lien.split('.')[1],36);
+ const expire=()=>{fermer();couper();del('le98g');show('<h1>La soirée est finie</h1><p>Ce lien ne marche plus. Pour rejouer, demande un nouveau lien à la personne qui t’a invité.</p>')};
+ if(!f||Date.now()>f+300e3)return expire();
+ let g=get('le98g');if(!g||g.lien!==lien)g={lien};
+ const priv=await paire(g);put('le98g',g);
+ const salle=await aes(await sha('cle'+lien)),base='le98s1/porte/'+b64((await sha('sujet'+lien)).slice(0,16)),moi=base+'/r/'+b64((await sha(g.pub)).slice(0,12));
+ let entre=false,rep=null,ouvre=false;
+ const demander=async()=>{if(!entre&&g.nom)envoyer(base+'/q',await seal(salle,{p:g.pub,n:g.nom}))};
+ const attendre=()=>{show(`<h1>On prévient l’hôte</h1><p>Garde cette page ouverte, ${esc(g.nom)}. Le jeu s’ouvre dès que ton entrée est acceptée.</p><p>Rien ne se passe ? Demande à l’hôte de garder sa page ouverte.</p>`);demander();clearInterval(rep);rep=setInterval(demander,3000)};
+ relier([moi,base+'/fin'],async(t,m)=>{
+  if(finie)return;
+  if(t===base+'/fin'){if((await open(salle,m)).fin){clearInterval(rep);expire()}return}
+  if(entre||ouvre)return;
+  const r=await open(salle,m);
+  if(r.s==='fin'){clearInterval(rep);return expire()}
+  if(r.s==='non'){clearInterval(rep);entre=true;couper();return show('<h1>Entrée refusée</h1><p>L’hôte n’a pas accepté cet appareil. Si c’est une erreur, demande-lui un nouveau lien.</p>')}
+  if(r.s!=='oui')return;
+  ouvre=true;
+  try{const d=await open(await partage(priv,r.h),r.c),html=await dechiffrer(d.k);if(!(d.r>0))return;
+   entre=true;clearInterval(rep);compter(Date.now()+Math.min(d.r,DUREE),expire);lancer(html)}finally{ouvre=false}
+ },demander);
+ if(g.nom)return attendre();
+ show('<h1>Tu es invité à jouer</h1><p>L’hôte doit accepter ton entrée. Ce lien s’éteint à la fin de la soirée.</p><form id="f"><label for="n">Ton prénom</label><input id="n" name="prenom" maxlength="20" autocomplete="given-name" placeholder="Léa…"><p class="err" id="e" hidden>Écris ton prénom pour que l’hôte te reconnaisse.</p><button>Demander à entrer</button></form>');
+ $('#f').onsubmit=e=>{e.preventDefault();const n=$('#n').value.trim();if(!n){$('#e').hidden=false;$('#n').focus();return}g.nom=n;put('le98g',g);attendre()}}
+
+/* ---------- hôte ---------- */
+async function hote(cle){
+ let html;try{html=await dechiffrer(cle)}catch(e){if(e.message==='reseau'||e instanceof TypeError)return show('<h1>Pas de connexion</h1><p>Vérifie ton réseau, puis recharge la page.</p>');del('le98h');return show('<h1>Lien d’hôte invalide</h1><p>Rouvre le lien d’hôte complet que tu as reçu.</p>')}
+ let s=get('le98soir');
+ const accueil=apres=>{show(`<h1>${apres?'La soirée est finie':'Prêt à jouer ?'}</h1><p>${apres?'Le jeu s’est fermé chez tout le monde et le lien des invités ne marche plus.':'Au départ, tu reçois un lien à envoyer à tes amis. Tout se ferme au bout d’1 heure.'}</p><button id="go">${apres?'Démarrer une nouvelle soirée':'Démarrer la soirée'}</button>`);
+  $('#go').onclick=async()=>{const f=Date.now()+DUREE;s={lien:rnd(16)+'.'+f.toString(36),fin:f,oui:[],non:[]};await paire(s);put('le98soir',s);soiree()}};
+ async function soiree(){
+  const salle=await aes(await sha('cle'+s.lien)),priv=await paire(s),base='le98s1/porte/'+b64((await sha('sujet'+s.lien)).slice(0,16)),url=location.origin+location.pathname+'#'+s.lien;
+  let attente=[],panneau=true;
+  const repondre=async(p,o)=>envoyer(base+'/r/'+b64((await sha(p)).slice(0,12)),await seal(salle,o));
+  const clePour=async p=>{const r=s.fin-Date.now();if(r<=0||finie)return repondre(p,{s:'fin'});repondre(p,{s:'oui',h:s.pub,c:await seal(await partage(priv,p),{k:cle,r})})};
+  const terminer=async()=>{if(finie)return;fermer();envoyer(base+'/fin',await seal(salle,{fin:1}));couper();del('le98soir');accueil(true)};
+  const juger=(p,ok)=>{const i=attente.findIndex(x=>x.p===p);if(i<0)return;const x=attente.splice(i,1)[0];(ok?s.oui:s.non).push(x);put('le98soir',s);ok?clePour(p):repondre(p,{s:'non'});dessiner()};
+  const boutons=x=>`<button data-non="${esc(x.p)}" class="g">Refuser</button><button data-oui="${esc(x.p)}">Accepter</button>`;
+  function dessiner(){
+   if(finie)return;
+   const j=$('#jeu');$('#gerer').hidden=!j||panneau;if(j)j.hidden=panneau;
+   const d=$('#dem'),x=attente[0];
+   if(!panneau){$('#ecran').hidden=true;d.hidden=!x;d.innerHTML=x?`<p><b>${esc(x.n)}</b> demande à entrer</p>${boutons(x)}`:'';return}
+   d.hidden=true;
+   show(`<h1>Invite tes amis</h1><p>Envoie ce lien. Tu acceptes chaque appareil toi-même : un inconnu qui reçoit le lien reste dehors.</p><button id="part">Partager le lien</button><p class="err" id="info" role="status" hidden></p>
+    <h2>Joueurs</h2>${attente.length||s.oui.length?`<ul>${attente.map(x=>`<li><b>${esc(x.n)}</b>${boutons(x)}</li>`).join('')}${s.oui.map(x=>`<li><b>${esc(x.n)}</b>accepté</li>`).join('')}</ul>`:'<p>Personne pour l’instant. Les demandes s’affichent ici.</p>'}
+    <h2>À toi</h2><p>Garde cette page ouverte pendant toute la partie.</p><button id="ouvrir">${j?'Revenir au jeu':'Ouvrir le jeu'}</button><button id="stop" class="g">Fermer la soirée</button>`);
+   $('#part').onclick=async()=>{const i=$('#info');try{if(navigator.share){await navigator.share({title:'Soirée privée',url});return}await navigator.clipboard.writeText(url);i.textContent='Lien copié.'}catch(e){if(e.name==='AbortError')return;i.textContent=url}i.hidden=false};
+   $('#ouvrir').onclick=()=>{panneau=false;if(!$('#jeu'))lancer(html);dessiner()};
+   $('#stop').onclick=e=>{const b=e.currentTarget;if(b.dataset.sur)return terminer();b.dataset.sur=1;b.textContent='Confirmer : fermer pour tout le monde'}}
+  document.onclick=e=>{const b=e.target.closest('[data-oui],[data-non]');if(b)juger(b.dataset.oui||b.dataset.non,!!b.dataset.oui)};
+  $('#gerer').onclick=()=>{panneau=true;dessiner()};
+  relier([base+'/q'],async(t,m)=>{const q=await open(salle,m);if(typeof q.p!=='string'||q.p.length>120)return;
+   if(finie||Date.now()>=s.fin)return repondre(q.p,{s:'fin'});
+   if(s.oui.some(x=>x.p===q.p))return clePour(q.p);
+   if(s.non.some(x=>x.p===q.p))return repondre(q.p,{s:'non'});
+   if(attente.length>=20||attente.some(x=>x.p===q.p))return;
+   attente.push({p:q.p,n:String(q.n||'').trim().slice(0,20)||'Joueur'});dessiner()});
+  compter(s.fin,terminer);dessiner()}
+ if(s&&s.fin>Date.now())soiree();else{if(s){del('le98soir');del('le98s')}accueil(!!s)}}
+
+/* ---------- entrée ---------- */
+addEventListener('hashchange',()=>{if(location.hash.length>1)location.reload()});
+(async()=>{
+ if(!window.mqtt||!sub)return show('<h1>Page incomplète</h1><p>Vérifie ta connexion, puis recharge la page.</p>');
+ const h=location.hash.slice(1);
+ if(h)history.replaceState(null,'',location.pathname); // la barre d'adresse ne garde pas le lien
+ let role=null;try{role=sessionStorage.getItem('le98role')}catch(e){}
+ if(h){role=h.startsWith('h=')?'h':'g';try{sessionStorage.setItem('le98role',role)}catch(e){}}
+ if(h.startsWith('h='))put('le98h',h.slice(2));
+ const cle=get('le98h'),g=get('le98g');
+ if(h&&role==='g')return invite(h);
+ if(cle&&role!=='g')return hote(cle);
+ if(g)return invite(g.lien);
+ show('<h1>Soirée privée</h1><p>Il te faut un lien d’invitation pour entrer. Demande-le à l’hôte.</p>');
+})().catch(()=>show('<h1>Page bloquée</h1><p>Recharge la page. Si ça continue, ouvre le lien dans Safari ou Chrome.</p>'));
+})();
+</script>
+</body>
+</html>
