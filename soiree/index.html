@@ -72,15 +72,15 @@ const paire=async store=>{let j=store.jwk;if(!j){const p=await sub.generateKey(E
 const show=h=>{$('#c').innerHTML=h;$('#ecran').hidden=false};
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
-let clients=[],fin=0,horloge=null,surFin=null,finie=false;
+let clients=[],fin=0,duree=0,debut=0,horloge=null,surFin=null,finie=false;
 const envoyer=(t,m)=>clients.forEach(c=>{if(c.connected)c.publish(t,m,{qos:1})});
 function relier(topics,recu,pret){
  clients=BROKERS.map(u=>{const c=mqtt.connect(u,{keepalive:20,reconnectPeriod:3000,connectTimeout:10000,clean:true,clientId:'s98_'+rnd(8)});
   c.on('connect',()=>c.subscribe(topics,{qos:1},()=>pret&&pret()));c.on('message',(t,m)=>{Promise.resolve(recu(t,m.toString())).catch(()=>{})});c.on('error',()=>{});return c})}
 const couper=()=>{const l=clients;clients=[];setTimeout(()=>l.forEach(c=>{try{c.end(true)}catch(e){}}),1500)};
-function tic(){if(!fin||finie)return;const r=fin-Date.now();if(r<=0){surFin();return}$('#tps').textContent=clock(r);$('#bar').classList.toggle('fin',r<300e3)}
-function compter(f,cb){fin=f;surFin=cb;finie=false;clearInterval(horloge);horloge=setInterval(tic,500);$('#bar').hidden=false;tic()}
-document.addEventListener('visibilitychange',tic);
+function tic(){if(!fin||finie)return;const r=Math.min(fin-Date.now(),duree-(performance.now()-debut));if(r<=0){surFin();return}$('#tps').textContent=clock(r);$('#bar').classList.toggle('fin',r<300e3)}
+function compter(f,cb){fin=f;duree=f-Date.now();debut=performance.now();surFin=cb;finie=false;clearInterval(horloge);horloge=setInterval(tic,500);$('#bar').hidden=false;tic()}
+document.addEventListener('visibilitychange',tic);addEventListener('pageshow',tic);
 function fermer(){finie=true;fin=0;clearInterval(horloge);const f=$('#jeu');if(f)f.remove();$('#bar').hidden=true;$('#dem').hidden=true;del('le98s')}
 let blob=null;
 async function dechiffrer(k){if(!blob){const r=await fetch('jeu.bin',{cache:'no-cache'});if(!r.ok)throw new Error('reseau');blob=new Uint8Array(await r.arrayBuffer())}
@@ -91,7 +91,7 @@ function lancer(html){const f=document.createElement('iframe');f.id='jeu';f.titl
 async function invite(lien){
  const f=parseInt(lien.split('.')[1],36);
  const expire=()=>{fermer();couper();del('le98g');show('<h1>La soirée est finie</h1><p>Ce lien ne marche plus. Pour rejouer, demande un nouveau lien à la personne qui t’a invité.</p>')};
- if(!f||Date.now()>f+300e3)return expire();
+ if(!f||Date.now()>=f)return expire();
  let g=get('le98g');if(!g||g.lien!==lien)g={lien};
  const priv=await paire(g);put('le98g',g);
  const salle=await aes(await sha('cle'+lien)),base='le98s1/porte/'+b64((await sha('sujet'+lien)).slice(0,16)),moi=base+'/r/'+b64((await sha(g.pub)).slice(0,12));
@@ -116,16 +116,19 @@ async function invite(lien){
 
 /* ---------- hôte ---------- */
 async function hote(cle){
+ const marque=b64((await sha('usage'+cle)).slice(0,12)),terminee=()=>show('<h1>La soirée est finie</h1><p>Le jeu s’est fermé chez tout le monde. Ce lien d’hôte et le lien des invités ne marchent plus.</p>');
+ const bruler=()=>{put('le98fini',[...(get('le98fini')||[]),marque]);del('le98h');del('le98soir');del('le98s')};
+ if((get('le98fini')||[]).includes(marque)){del('le98h');return terminee()}
  let html;try{html=await dechiffrer(cle)}catch(e){if(e.message==='reseau'||e instanceof TypeError)return show('<h1>Pas de connexion</h1><p>Vérifie ton réseau, puis recharge la page.</p>');del('le98h');return show('<h1>Lien d’hôte invalide</h1><p>Rouvre le lien d’hôte complet que tu as reçu.</p>')}
  let s=get('le98soir');
- const accueil=apres=>{show(`<h1>${apres?'La soirée est finie':'Prêt à jouer ?'}</h1><p>${apres?'Le jeu s’est fermé chez tout le monde et le lien des invités ne marche plus.':'Au départ, tu reçois un lien à envoyer à tes amis. Tout se ferme au bout d’1 heure.'}</p><button id="go">${apres?'Démarrer une nouvelle soirée':'Démarrer la soirée'}</button>`);
+ const accueil=()=>{show('<h1>Prêt à jouer ?</h1><p>L’heure commence dès que tu démarres, et ce lien d’hôte ne sert qu’une fois. Attends que tout le monde soit là.</p><button id="go">Démarrer la soirée</button>');
   $('#go').onclick=async()=>{const f=Date.now()+DUREE;s={lien:rnd(16)+'.'+f.toString(36),fin:f,oui:[],non:[]};await paire(s);put('le98soir',s);soiree()}};
  async function soiree(){
   const salle=await aes(await sha('cle'+s.lien)),priv=await paire(s),base='le98s1/porte/'+b64((await sha('sujet'+s.lien)).slice(0,16)),url=location.origin+location.pathname+'#'+s.lien;
   let attente=[],panneau=true;
-  const repondre=async(p,o)=>envoyer(base+'/r/'+b64((await sha(p)).slice(0,12)),await seal(salle,o));
-  const clePour=async p=>{const r=s.fin-Date.now();if(r<=0||finie)return repondre(p,{s:'fin'});repondre(p,{s:'oui',h:s.pub,c:await seal(await partage(priv,p),{k:cle,r})})};
-  const terminer=async()=>{if(finie)return;fermer();envoyer(base+'/fin',await seal(salle,{fin:1}));couper();del('le98soir');accueil(true)};
+  const reste=()=>Math.min(s.fin-Date.now(),duree-(performance.now()-debut)),repondre=async(p,o)=>envoyer(base+'/r/'+b64((await sha(p)).slice(0,12)),await seal(salle,o));
+  const clePour=async p=>{const r=reste();if(r<=0||finie)return repondre(p,{s:'fin'});repondre(p,{s:'oui',h:s.pub,c:await seal(await partage(priv,p),{k:cle,r})})};
+  const terminer=async()=>{if(finie)return;fermer();envoyer(base+'/fin',await seal(salle,{fin:1}));couper();bruler();cle=html=null;terminee()};
   const juger=(p,ok)=>{const i=attente.findIndex(x=>x.p===p);if(i<0)return;const x=attente.splice(i,1)[0];(ok?s.oui:s.non).push(x);put('le98soir',s);ok?clePour(p):repondre(p,{s:'non'});dessiner()};
   const boutons=x=>`<button data-non="${esc(x.p)}" class="g">Refuser</button><button data-oui="${esc(x.p)}">Accepter</button>`;
   function dessiner(){
@@ -143,13 +146,13 @@ async function hote(cle){
   document.onclick=e=>{const b=e.target.closest('[data-oui],[data-non]');if(b)juger(b.dataset.oui||b.dataset.non,!!b.dataset.oui)};
   $('#gerer').onclick=()=>{panneau=true;dessiner()};
   relier([base+'/q'],async(t,m)=>{const q=await open(salle,m);if(typeof q.p!=='string'||q.p.length>120)return;
-   if(finie||Date.now()>=s.fin)return repondre(q.p,{s:'fin'});
+   if(finie||reste()<=0)return repondre(q.p,{s:'fin'});
    if(s.oui.some(x=>x.p===q.p))return clePour(q.p);
    if(s.non.some(x=>x.p===q.p))return repondre(q.p,{s:'non'});
    if(attente.length>=20||attente.some(x=>x.p===q.p))return;
    attente.push({p:q.p,n:String(q.n||'').trim().slice(0,20)||'Joueur'});dessiner()});
   compter(s.fin,terminer);dessiner()}
- if(s&&s.fin>Date.now())soiree();else{if(s){del('le98soir');del('le98s')}accueil(!!s)}}
+ if(s&&s.fin>Date.now())soiree();else if(s){bruler();terminee()}else accueil()}
 
 /* ---------- entrée ---------- */
 addEventListener('hashchange',()=>{if(location.hash.length>1)location.reload()});
