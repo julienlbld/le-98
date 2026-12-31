@@ -105,7 +105,7 @@ async function invite(lien){
   const r=await open(salle,m);
   if(r.s==='fin'){clearInterval(rep);return expire()}
   if(r.s==='non'){clearInterval(rep);entre=true;couper();return show('<h1>Entrée refusée</h1><p>L’hôte n’a pas accepté cet appareil. Si c’est une erreur, demande-lui un nouveau lien.</p>')}
-  if(r.s!=='oui')return;
+  if(r.s!=='oui'||entre||ouvre)return; // la même réponse arrive par plusieurs relais
   ouvre=true;
   try{const d=await open(await partage(priv,r.h),r.c),html=await dechiffrer(d.k);if(!(d.r>0))return;
    entre=true;clearInterval(rep);compter(Date.now()+Math.min(d.r,DUREE),expire);lancer(html)}finally{ouvre=false}
